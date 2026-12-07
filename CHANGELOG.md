@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## @0.4.23 (Unreleased)
 
+- `read_docx` returns an error instead of hanging forever when a part such as
+  `word/document.xml` ends before an open element is closed (#955).
 - Preserve run character scaling (`w:w`) when reading, using the existing
   `RunProperty::stretch` field and builder.
 - Support character-unit indents (`w:leftChars` / `w:rightChars` /

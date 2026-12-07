@@ -107,6 +107,18 @@ impl<R: Read> EventReader<R> {
         if let Some(error) = self.read_error.take() {
             return Err(quick_xml::Error::Io(error.into()));
         }
+        if self.finished {
+            // `EndDocument` was already returned. A reader that keeps asking for
+            // events is inside an element the document never closed, so stop it
+            // with an error instead of returning `EndDocument` forever.
+            return Err(quick_xml::Error::Io(
+                std::io::Error::new(
+                    std::io::ErrorKind::UnexpectedEof,
+                    "read past the end of the XML document",
+                )
+                .into(),
+            ));
+        }
         loop {
             match self.reader.read_event()? {
                 Event::Start(element) => {
@@ -190,6 +202,7 @@ impl<R: Read> EventReader<R> {
                     break;
                 }
                 Event::Eof => {
+                    self.finished = true;
                     self.pending.push_back(XmlEvent::EndDocument);
                     break;
                 }
@@ -351,5 +364,23 @@ mod tests {
             XmlEvent::EndElement { name } if name.local_name == "t"
         ));
         assert_eq!(reader.next_event().unwrap(), XmlEvent::EndDocument);
+    }
+
+    #[test]
+    fn returns_an_error_after_the_end_of_the_document() {
+        for xml in ["<w:p>", "<w:p>text"] {
+            let mut reader = EventReader::new(xml.as_bytes());
+            let mut events = Vec::new();
+            loop {
+                let event = reader.next_event().unwrap();
+                if event == XmlEvent::EndDocument {
+                    break;
+                }
+                events.push(event);
+            }
+            assert!(!events.is_empty());
+            assert!(reader.next_event().is_err(), "{xml}");
+            assert!(reader.next_event().is_err(), "{xml}");
+        }
     }
 }

@@ -73,7 +73,7 @@ impl Pic {
         Self::new_with_dimensions(buf.into_inner(), w, h)
     }
 
-    /// Make a `Pic` element. For now only PNG is supported.
+    /// Make a `Pic` element from PNG or JPEG bytes.
     ///
     /// Use [Pic::new] method, to call `image` crate do conversion for you.
     pub fn new_with_dimensions(buffer: Vec<u8>, width_px: u32, height_px: u32) -> Pic {

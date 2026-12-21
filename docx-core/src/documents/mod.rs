@@ -107,6 +107,20 @@ pub type ImageIdAndPath = (String, String);
 pub type ImageIdAndBuf = (String, Vec<u8>);
 
 const PNG_SIGNATURE: &[u8; 8] = &[137, 80, 78, 71, 13, 10, 26, 10];
+const JPEG_SIGNATURE: &[u8; 3] = &[0xFF, 0xD8, 0xFF];
+
+/// Returns the extension of the media part of a picture: `jpeg` for JPEG bytes, else `png`.
+///
+/// `[Content_Types].xml` gives the content type of a media part by its extension. The
+/// relationship of a picture targets `media/<id>.<extension>`, so a caller that packs
+/// `XMLDocx::media` itself names each part `word/media/<id>.<extension>`.
+pub fn media_extension(bytes: &[u8]) -> &'static str {
+    if bytes.starts_with(JPEG_SIGNATURE) {
+        "jpeg"
+    } else {
+        "png"
+    }
+}
 
 fn is_emf(path: &str, buf: &[u8]) -> bool {
     if path.to_ascii_lowercase().ends_with(".emf") {
@@ -2730,7 +2744,51 @@ mod section_part_tests {
 #[cfg(test)]
 mod pack_tests {
     use super::*;
-    use std::io::Cursor;
+    use std::io::{Cursor, Read};
+
+    fn picture_paragraph(picture: Pic) -> Paragraph {
+        Paragraph::new().add_run(Run::new().add_image(picture))
+    }
+
+    /// Returns the package of `Docx::build` with `XMLDocx::pack`, then the package of `Docx::pack`.
+    fn packages(docx: Docx) -> [zip::ZipArchive<Cursor<Vec<u8>>>; 2] {
+        let mut buffered = Cursor::new(Vec::new());
+        docx.clone().build().pack(&mut buffered).unwrap();
+        let mut streamed = Cursor::new(Vec::new());
+        docx.pack(&mut streamed).unwrap();
+        [buffered, streamed].map(|package| zip::ZipArchive::new(package).unwrap())
+    }
+
+    fn read_part(package: &mut zip::ZipArchive<Cursor<Vec<u8>>>, name: &str) -> String {
+        let mut part = String::new();
+        package
+            .by_name(name)
+            .unwrap()
+            .read_to_string(&mut part)
+            .unwrap();
+        part
+    }
+
+    #[test]
+    fn media_parts_take_the_extension_of_the_picture_type() {
+        let jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0];
+        let png = PNG_SIGNATURE.to_vec();
+        let docx = Docx::new()
+            .add_paragraph(picture_paragraph(
+                Pic::new_with_dimensions(jpeg, 1, 1).id("rIdJpeg"),
+            ))
+            .add_paragraph(picture_paragraph(
+                Pic::new_with_dimensions(png, 1, 1).id("rIdPng"),
+            ));
+
+        for mut package in packages(docx) {
+            assert!(package.by_name("word/media/rIdJpeg.jpeg").is_ok());
+            assert!(package.by_name("word/media/rIdPng.png").is_ok());
+            let relationships = read_part(&mut package, "word/_rels/document.xml.rels");
+            assert!(relationships.contains(r#"Id="rIdJpeg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/rIdJpeg.jpeg""#));
+            assert!(relationships.contains(r#"Id="rIdPng" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/rIdPng.png""#));
+        }
+    }
 
     #[test]
     fn direct_pack_matches_buffered_package_output() {

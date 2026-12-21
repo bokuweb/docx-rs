@@ -8,7 +8,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::document_tree::{visit_document, visit_footer, visit_header, DocumentTreeVisitor};
 use crate::{
-    Document, Footer, Footnote, FootnoteReference, Header, ImageIdAndBuf, ImageIdAndPath, Pic,
+    media_extension, Document, Footer, Footnote, FootnoteReference, Header, ImageIdAndBuf,
+    ImageIdAndPath, Pic,
 };
 
 /// Stores physical media once for the entire OPC package.
@@ -184,6 +185,7 @@ impl<'a> PackagePartCollector<'a> {
 impl DocumentTreeVisitor for PackagePartCollector<'_> {
     fn visit_picture(&mut self, picture: &mut Pic) {
         let preferred_relationship_id = self.relationship_id(&picture.id);
+        let extension = media_extension(&picture.image);
         let media_index = self.registry.register(
             &preferred_relationship_id,
             std::mem::take(&mut picture.image),
@@ -197,7 +199,7 @@ impl DocumentTreeVisitor for PackagePartCollector<'_> {
         }
 
         let relationship_id = self.unique_relationship_id(&preferred_relationship_id);
-        let target = format!("media/{}.png", self.registry.media_id(media_index));
+        let target = format!("media/{}.{extension}", self.registry.media_id(media_index));
         let relationship_index = self.relationships.len();
         self.relationship_ids.insert(relationship_id.clone());
         self.relationships_by_media

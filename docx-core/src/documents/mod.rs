@@ -2791,6 +2791,23 @@ mod pack_tests {
     }
 
     #[test]
+    fn each_picture_of_the_body_and_a_header_has_its_own_drawing_id() {
+        let picture = || Pic::new_with_dimensions(PNG_SIGNATURE.to_vec(), 1, 1);
+        let docx = Docx::new()
+            .header(Header::new().add_paragraph(picture_paragraph(picture())))
+            .add_paragraph(picture_paragraph(picture()))
+            .add_paragraph(picture_paragraph(picture()));
+
+        for mut package in packages(docx) {
+            let document = read_part(&mut package, "word/document.xml");
+            let header = read_part(&mut package, "word/header1.xml");
+            assert!(document.contains(r#"<wp:docPr id="1" name="Figure" />"#));
+            assert!(document.contains(r#"<wp:docPr id="2" name="Figure" />"#));
+            assert!(header.contains(r#"<wp:docPr id="3" name="Figure" />"#));
+        }
+    }
+
+    #[test]
     fn direct_pack_matches_buffered_package_output() {
         let image = vec![1, 2, 3, 4];
         let header = Header::new().add_paragraph(

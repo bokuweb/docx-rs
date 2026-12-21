@@ -47,6 +47,9 @@ pub struct Pic {
     pub dist_r: i32,
     // deg
     pub rot: u16,
+    /// The `id` of `wp:docPr`. The build of a document gives each picture its own ID.
+    #[serde(skip)]
+    pub(crate) drawing_id: u32,
 }
 
 impl Pic {
@@ -98,6 +101,7 @@ impl Pic {
             dist_l: 0,
             dist_r: 0,
             rot: 0,
+            drawing_id: 1,
         }
     }
 
@@ -122,6 +126,7 @@ impl Pic {
             dist_l: 0,
             dist_r: 0,
             rot: 0,
+            drawing_id: 1,
         }
     }
 

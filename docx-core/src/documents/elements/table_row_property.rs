@@ -22,6 +22,8 @@ pub struct TableRowProperty {
     pub ins: Option<Insert>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cant_split: Option<CantSplit>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub table_header: Option<TableHeader>,
 }
 
 impl TableRowProperty {
@@ -73,6 +75,11 @@ impl TableRowProperty {
         self.cant_split = Some(CantSplit::default());
         self
     }
+
+    pub fn table_header(mut self) -> Self {
+        self.table_header = Some(TableHeader::default());
+        self
+    }
 }
 
 impl BuildXML for TableRowProperty {
@@ -91,6 +98,7 @@ impl BuildXML for TableRowProperty {
                     &self.height_rule.unwrap_or_default().to_string(),
                 )
             })?
+            .add_optional_child(&self.table_header)?
             .close()?
             .into_inner()
     }
@@ -115,6 +123,15 @@ mod tests {
         assert_eq!(
             str::from_utf8(&b).unwrap(),
             r#"<w:trPr><w:cantSplit /></w:trPr>"#
+        );
+    }
+
+    #[test]
+    fn test_table_header() {
+        let b = TableRowProperty::new().table_header().build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:trPr><w:tblHeader /></w:trPr>"#
         );
     }
 }

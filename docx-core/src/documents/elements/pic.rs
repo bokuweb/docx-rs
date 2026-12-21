@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::io::Write;
 
 use crate::documents::*;
+use crate::escape::escape_owned;
 use crate::types::*;
 use crate::xml_builder::*;
 
@@ -50,6 +51,9 @@ pub struct Pic {
     /// The `id` of `wp:docPr`. The build of a document gives each picture its own ID.
     #[serde(skip)]
     pub(crate) drawing_id: u32,
+    /// The alternative text of the picture, which `wp:docPr` writes as `descr`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alt_text: Option<String>,
 }
 
 impl Pic {
@@ -102,6 +106,7 @@ impl Pic {
             dist_r: 0,
             rot: 0,
             drawing_id: 1,
+            alt_text: None,
         }
     }
 
@@ -127,6 +132,7 @@ impl Pic {
             dist_r: 0,
             rot: 0,
             drawing_id: 1,
+            alt_text: None,
         }
     }
 
@@ -214,6 +220,11 @@ impl Pic {
 
     pub fn relative_height(mut self, v: u32) -> Self {
         self.relative_height = v;
+        self
+    }
+
+    pub fn alt_text(mut self, text: impl Into<String>) -> Self {
+        self.alt_text = Some(escape_owned(text.into()));
         self
     }
 }

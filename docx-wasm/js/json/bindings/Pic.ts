@@ -29,4 +29,8 @@ relativeHeight: number, allowOverlap: boolean, positionH: DrawingPosition, posit
  * Specifies the minimum distance which shall be maintained between the top edge of this drawing object and any subsequent text within the document when this graphical object is displayed within the document's contents.,
  * The distance shall be measured in EMUs (English Metric Units).,
  */
-distT: number, distB: number, distL: number, distR: number, rot: number, };
+distT: number, distB: number, distL: number, distR: number, rot: number, 
+/**
+ * The alternative text of the picture, which `wp:docPr` writes as `descr`.
+ */
+altText: string | null, };

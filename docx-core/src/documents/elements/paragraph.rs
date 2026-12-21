@@ -700,7 +700,7 @@ mod tests {
             .build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:p w14:paraId="12345678"><w:pPr><w:rPr /><w:numPr><w:numId w:val="0" /><w:ilvl w:val="1" /></w:numPr></w:pPr><w:r><w:rPr /><w:t xml:space="preserve">Hello</w:t></w:r></w:p>"#
+            r#"<w:p w14:paraId="12345678"><w:pPr><w:numPr><w:ilvl w:val="1" /><w:numId w:val="0" /></w:numPr><w:rPr /></w:pPr><w:r><w:rPr /><w:t xml:space="preserve">Hello</w:t></w:r></w:p>"#
         );
     }
 
@@ -717,7 +717,7 @@ mod tests {
             .build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:p w14:paraId="12345678"><w:pPr><w:rPr /><w:spacing w:before="20" w:after="30" w:line="200" w:lineRule="auto" /></w:pPr><w:r><w:rPr /><w:t xml:space="preserve">Hello</w:t></w:r></w:p>"#
+            r#"<w:p w14:paraId="12345678"><w:pPr><w:spacing w:before="20" w:after="30" w:line="200" w:lineRule="auto" /><w:rPr /></w:pPr><w:r><w:rPr /><w:t xml:space="preserve">Hello</w:t></w:r></w:p>"#
         );
     }
 
@@ -732,7 +732,7 @@ mod tests {
             .build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:p w14:paraId="12345678"><w:pPr><w:rPr /><w:ind w:left="840" w:right="420" w:leftChars="400" w:rightChars="200" w:firstLineChars="100" /></w:pPr><w:r><w:rPr /><w:t xml:space="preserve">Hello</w:t></w:r></w:p>"#
+            r#"<w:p w14:paraId="12345678"><w:pPr><w:ind w:left="840" w:right="420" w:leftChars="400" w:rightChars="200" w:firstLineChars="100" /><w:rPr /></w:pPr><w:r><w:rPr /><w:t xml:space="preserve">Hello</w:t></w:r></w:p>"#
         );
     }
 

@@ -41,8 +41,8 @@ impl BuildXML for NumberingProperty {
     ) -> crate::xml::writer::Result<crate::xml::writer::EventWriter<W>> {
         XMLBuilder::from(stream)
             .open_numbering_property()?
-            .add_optional_child(&self.id)?
             .add_optional_child(&self.level)?
+            .add_optional_child(&self.id)?
             .close()?
             .into_inner()
     }
@@ -84,7 +84,7 @@ mod tests {
         let b = c.build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:numPr><w:numId w:val="0" /><w:ilvl w:val="3" /></w:numPr>"#
+            r#"<w:numPr><w:ilvl w:val="3" /><w:numId w:val="0" /></w:numPr>"#
         );
     }
 

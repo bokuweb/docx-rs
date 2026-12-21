@@ -242,33 +242,34 @@ impl BuildXML for RunProperty {
         &self,
         stream: crate::xml::writer::EventWriter<W>,
     ) -> crate::xml::writer::Result<crate::xml::writer::EventWriter<W>> {
+        // wml.xsd allows any order here. The validator of the Open XML SDK requires this order.
         XMLBuilder::from(stream)
             .open_run_property()?
-            .add_optional_child(&self.sz)?
-            .add_optional_child(&self.sz_cs)?
-            .add_optional_child(&self.color)?
-            .add_optional_child(&self.bold)?
-            .add_optional_child(&self.bold_cs)?
-            .add_optional_child(&self.caps)?
-            .add_optional_child(&self.italic)?
-            .add_optional_child(&self.italic_cs)?
-            .add_optional_child(&self.strike)?
-            .add_optional_child(&self.dstrike)?
-            .add_optional_child(&self.highlight)?
-            .add_optional_child(&self.underline)?
-            .add_optional_child(&self.vanish)?
-            .add_optional_child(&self.spec_vanish)?
-            .add_optional_child(&self.fonts)?
-            .add_optional_child(&self.text_border)?
             .add_optional_child(&self.ins)?
             .add_optional_child(&self.del)?
-            .add_optional_child(&self.vert_align)?
-            .add_optional_child(&self.character_spacing)?
-            .add_optional_child(&self.fit_text)?
-            .add_optional_child(&self.stretch)?
             .add_optional_child(&self.style)?
-            .add_optional_child(&self.positional_tab)?
+            .add_optional_child(&self.fonts)?
+            .add_optional_child(&self.bold)?
+            .add_optional_child(&self.bold_cs)?
+            .add_optional_child(&self.italic)?
+            .add_optional_child(&self.italic_cs)?
+            .add_optional_child(&self.caps)?
+            .add_optional_child(&self.strike)?
+            .add_optional_child(&self.dstrike)?
+            .add_optional_child(&self.vanish)?
+            .add_optional_child(&self.color)?
+            .add_optional_child(&self.character_spacing)?
+            .add_optional_child(&self.stretch)?
+            .add_optional_child(&self.sz)?
+            .add_optional_child(&self.sz_cs)?
+            .add_optional_child(&self.highlight)?
+            .add_optional_child(&self.underline)?
+            .add_optional_child(&self.text_border)?
             .add_optional_child(&self.shading)?
+            .add_optional_child(&self.fit_text)?
+            .add_optional_child(&self.vert_align)?
+            .add_optional_child(&self.spec_vanish)?
+            .add_optional_child(&self.positional_tab)?
             .close()?
             .into_inner()
     }
@@ -288,7 +289,20 @@ mod tests {
         let b = c.build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:rPr><w:sz w:val="10" /><w:szCs w:val="10" /><w:color w:val="FFFFFF" /></w:rPr>"#
+            r#"<w:rPr><w:color w:val="FFFFFF" /><w:sz w:val="10" /><w:szCs w:val="10" /></w:rPr>"#
+        );
+    }
+
+    #[test]
+    fn test_paragraph_mark_track_changes_first() {
+        let c = RunProperty::new()
+            .bold()
+            .delete(Delete::new())
+            .insert(Insert::new_with_empty());
+        let b = c.build();
+        assert_xml_eq(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:rPr><w:ins w:id="123" w:author="unnamed" w:date="1970-01-01T00:00:00Z" /><w:del w:id="123" w:author="unnamed" w:date="1970-01-01T00:00:00Z" /><w:b /><w:bCs /></w:rPr>"#,
         );
     }
 

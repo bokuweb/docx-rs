@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## @0.4.23 (Unreleased)
 
+### docx-wasm 0.4.23-rc2 (24. Dec, 2026)
+
+- Read and write East Asian typography settings. Use `kinsoku`, `wordWrap`,
+  `overflowPunct`, `topLinePunct`, `autoSpaceDE`, and `autoSpaceDN` on
+  `Paragraph`, `ParagraphProperty`, and `Style`, or set them in document defaults.
+- Read and write contextual spacing between paragraphs of the same style.
+- Preserve explicit off values for paragraph pagination options and honor
+  legal numbering flags (`w:isLgl`).
+- Read footnote references in runs and retain picture rotation.
+- Preserve the `w:cantSplit` setting that keeps a table row on one page.
+- Preserve default table styles and table layout. Write the table style before
+  other properties so Word honors settings such as table indentation.
+- Avoid duplicate IDs when a document already defines a default numbering
+  or style ID.
+- Reject DOCX archives whose ASCII ZIP entry names conflict with their
+  resolved filenames.
+- Reduce copying when reading XML parts and passing XML writer state.
 - Preserve run character scaling (`w:w`) when reading, using the existing
   `RunProperty::stretch` field and builder.
 - Support character-unit indents (`w:leftChars` / `w:rightChars` /

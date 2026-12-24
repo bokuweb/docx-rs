@@ -488,6 +488,8 @@ impl<W: Write> XMLBuilder<W> {
     );
     // cantSplit for table row
     closed!(cant_split, "w:cantSplit");
+    // tblHeader for table row
+    closed!(table_header, "w:tblHeader");
 
     closed!(bookmark_start, "w:bookmarkStart", "w:id", "w:name");
     closed!(bookmark_end, "w:bookmarkEnd", "w:id");

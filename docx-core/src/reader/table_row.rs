@@ -18,6 +18,7 @@ impl ElementReader for TableRow {
         let mut ins = None;
         let mut height_rule = None;
         let mut cant_split = false;
+        let mut table_header = false;
         loop {
             let e = r.next_event();
             match e {
@@ -31,6 +32,9 @@ impl ElementReader for TableRow {
                     match e {
                         XMLElement::CantSplit => {
                             cant_split = read_bool(&attributes);
+                        }
+                        XMLElement::TableHeader => {
+                            table_header = read_bool(&attributes);
                         }
                         XMLElement::TableCell => {
                             cells.push(TableCell::read(r, &attributes)?);
@@ -90,6 +94,9 @@ impl ElementReader for TableRow {
                         let mut row = TableRow::new(cells);
                         if cant_split {
                             row = row.cant_split();
+                        }
+                        if table_header {
+                            row = row.table_header();
                         }
                         if let Some(grid_after) = grid_after {
                             row = row.grid_after(grid_after);
@@ -174,6 +181,27 @@ mod tests {
             assert_eq!(row.property.cant_split, None, "{value}");
         }
         assert_eq!(read_row("", "").property.cant_split, None);
+    }
+
+    #[test]
+    fn table_header_reader_reads_the_enabled_element() {
+        let row = read_row("<w:tblHeader/>", "");
+        assert_eq!(row.property.table_header, Some(TableHeader::default()));
+        assert_eq!(
+            serde_json::to_value(&row.property).unwrap()["tableHeader"],
+            "tblHeader"
+        );
+    }
+
+    #[test]
+    fn table_header_reader_leaves_false_and_absent_headers_disabled() {
+        assert_eq!(
+            read_row(r#"<w:tblHeader w:val="false"/>"#, "")
+                .property
+                .table_header,
+            None
+        );
+        assert_eq!(read_row("", "").property.table_header, None);
     }
 
     #[test]

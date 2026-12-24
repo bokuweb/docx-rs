@@ -25,8 +25,9 @@ impl ElementReader for Table {
                             continue;
                         }
                         XMLElement::TableWidth => {
-                            let (w, width_type) = read_width(&attributes)?;
-                            t = t.width(w as usize, width_type);
+                            if let Ok((w, width_type)) = read_width(&attributes) {
+                                t = t.width(w as usize, width_type);
+                            }
                             continue;
                         }
                         XMLElement::TableProperty => {
@@ -38,8 +39,9 @@ impl ElementReader for Table {
                             t = t.align(TableAlignmentType::from_str(&attributes[0].value)?);
                         }
                         XMLElement::TableIndent => {
-                            let (w, _) = read_width(&attributes)?;
-                            t = t.indent(w as i32);
+                            if let Ok((w, _)) = read_width(&attributes) {
+                                t = t.indent(w as i32);
+                            }
                             continue;
                         }
                         XMLElement::TableBorders => {
@@ -58,7 +60,8 @@ impl ElementReader for Table {
                             }
                         }
                         XMLElement::GridCol => {
-                            let (w, _) = read_width(&attributes)?;
+                            // Keep the column even if its width is unreadable.
+                            let w = read_width(&attributes).map_or(0, |(w, _)| w);
                             grid_col.push(w as usize);
                         }
                         _ => {}
@@ -127,6 +130,62 @@ mod tests {
                 .align(TableAlignmentType::Center)
                 .indent(100)
                 .layout(TableLayoutType::Fixed)
+        );
+    }
+
+    fn read_table(width: &str) -> Table {
+        let c = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:tbl>
+    <w:tblPr>
+        <w:tblW w:w="{width}" w:type="dxa"/>
+        <w:tblInd w:w="{width}" w:type="dxa"/>
+        <w:tblLayout w:type="fixed"/>
+    </w:tblPr>
+    <w:tblGrid>
+        <w:gridCol w:w="{width}"/>
+        <w:gridCol w:w="3213"/>
+    </w:tblGrid>
+    <w:tr>
+        <w:tc>
+            <w:tcPr>
+                <w:tcW w:w="{width}" w:type="dxa"/>
+                <w:gridSpan w:val="2"/>
+            </w:tcPr>
+            <w:p/>
+        </w:tc>
+    </w:tr>
+</w:tbl>
+</w:document>"#
+        );
+        let mut parser = EventReader::new(c.as_bytes());
+        Table::read(&mut parser, &[]).unwrap()
+    }
+
+    fn table_with_cell(cell: TableCell) -> Table {
+        Table::without_borders(vec![TableRow::new(vec![cell
+            .add_paragraph(Paragraph::new())
+            .grid_span(2)])])
+        .layout(TableLayoutType::Fixed)
+    }
+
+    #[test]
+    fn test_read_table_with_universal_measure() {
+        assert_eq!(
+            read_table("2.54cm"),
+            table_with_cell(TableCell::new().width(1440, WidthType::Dxa))
+                .set_grid(vec![1440, 3213])
+                .width(1440, WidthType::Dxa)
+                .indent(1440)
+        );
+    }
+
+    #[test]
+    fn test_read_table_with_unreadable_width() {
+        // Only the unreadable widths are dropped. The grid keeps its column count.
+        assert_eq!(
+            read_table("auto"),
+            table_with_cell(TableCell::new()).set_grid(vec![0, 3213])
         );
     }
 }

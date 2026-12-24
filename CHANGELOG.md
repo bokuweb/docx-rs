@@ -26,6 +26,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `add_soft_hyphen`, and `Paragraph::raw_text` returns them as U+2011 /
   U+00AD.
 - docx-wasm: add `addNoBreakHyphen()` / `addSoftHyphen()` to `Run`.
+- Read table widths written as a universal measure (`w:w="2.54cm"`, `mm`, `in`,
+  `pt`, `pc`, `pi`), as Strict documents do, by converting them to twips. A width
+  that cannot be read, such as `w:w=""` or `w:w="auto"`, is now ignored instead of
+  panicking. This covers `w:tblW`, `w:tblInd`, `w:gridCol`, `w:tcW`, cell margins,
+  `w:wBefore` and `w:wAfter`.
+- Read the width of a table element that declares its own namespace. `<w:tblW
+  xmlns:w="…" w:w="5000"/>` took the namespace for the width and panicked.
 
 ## @0.4.22 (21. Jul, 2026)
 

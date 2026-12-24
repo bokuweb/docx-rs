@@ -282,24 +282,33 @@ impl ParagraphProperty {
     }
 }
 
-impl BuildXML for ParagraphProperty {
-    fn build_to<W: Write>(
+impl ParagraphProperty {
+    /// Writes the children in the sequence of CT_PPr in wml.xsd. With `general`, it writes
+    /// the form of a style, a numbering level, the document defaults and `w:pPrChange`
+    /// (CT_PPrGeneral and CT_PPrBase), which holds no `w:rPr` and no `w:sectPr`.
+    fn build_in_order<W: Write>(
         &self,
         stream: crate::xml::writer::EventWriter<W>,
+        general: bool,
     ) -> crate::xml::writer::Result<crate::xml::writer::EventWriter<W>> {
         XMLBuilder::from(stream)
             .open_paragraph_property()?
-            .add_child(&self.run_property)?
             .add_optional_child(&self.style)?
-            .add_optional_child(&self.numbering_property)?
+            .apply_if(self.keep_next, |b| b.keep_next())?
+            .apply_if(self.keep_lines, |b| b.keep_lines())?
+            .apply_if(self.page_break_before, |b| b.page_break_before())?
             .add_optional_child(&self.frame_property)?
-            .add_optional_child(&self.alignment)?
-            .add_optional_child(&self.indent)?
-            .add_optional_child(&self.line_spacing)?
-            .add_optional_child(&self.outline_lvl)?
-            .add_optional_child(&self.paragraph_property_change)?
+            .apply_opt(self.widow_control, |flag, b| {
+                b.widow_control(if flag { "1" } else { "0" })
+            })?
+            .add_optional_child(&self.numbering_property)?
             .add_optional_child(&self.borders)?
             .add_optional_child(&self.shading)?
+            .apply_if(!self.tabs.is_empty(), |b| {
+                b.open_tabs()?
+                    .apply_each(&self.tabs, |tab, b| b.tab(tab.val, tab.leader, tab.pos))?
+                    .close()
+            })?
             .apply_opt(self.kinsoku, |v, b| b.kinsoku(if v { "1" } else { "0" }))?
             .apply_opt(self.word_wrap, |v, b| {
                 b.word_wrap(if v { "1" } else { "0" })
@@ -316,25 +325,43 @@ impl BuildXML for ParagraphProperty {
             .apply_opt(self.auto_space_dn, |v, b| {
                 b.auto_space_dn(if v { "1" } else { "0" })
             })?
-            .add_optional_child(&self.text_alignment)?
+            .apply_if(self.bidi, |b| b.bidi())?
             .add_optional_child(&self.adjust_right_ind)?
             .apply_opt(self.snap_to_grid, |v, b| b.snap_to_grid(v))?
+            .add_optional_child(&self.line_spacing)?
+            .add_optional_child(&self.indent)?
             .apply_opt(self.contextual_spacing, |v, b| b.contextual_spacing(v))?
-            .apply_if(self.keep_next, |b| b.keep_next())?
-            .apply_if(self.keep_lines, |b| b.keep_lines())?
-            .apply_if(self.page_break_before, |b| b.page_break_before())?
-            .apply_if(self.bidi, |b| b.bidi())?
-            .apply_opt(self.widow_control, |flag, b| {
-                b.widow_control(if flag { "1" } else { "0" })
+            .add_optional_child(&self.alignment)?
+            .add_optional_child(&self.text_alignment)?
+            .add_optional_child(&self.outline_lvl)?
+            .apply_if(!general, |b| {
+                b.add_child(&self.run_property)?
+                    .add_optional_child(&self.section_property)
             })?
-            .apply_if(!self.tabs.is_empty(), |b| {
-                b.open_tabs()?
-                    .apply_each(&self.tabs, |tab, b| b.tab(tab.val, tab.leader, tab.pos))?
-                    .close()
-            })?
-            .add_optional_child(&self.section_property)?
+            .add_optional_child(&self.paragraph_property_change)?
             .close()?
             .into_inner()
+    }
+}
+
+impl BuildXML for ParagraphProperty {
+    fn build_to<W: Write>(
+        &self,
+        stream: crate::xml::writer::EventWriter<W>,
+    ) -> crate::xml::writer::Result<crate::xml::writer::EventWriter<W>> {
+        self.build_in_order(stream, false)
+    }
+}
+
+/// A paragraph property in a style, a numbering level, the document defaults or `w:pPrChange`.
+pub(crate) struct GeneralParagraphProperty<'a>(pub(crate) &'a ParagraphProperty);
+
+impl BuildXML for GeneralParagraphProperty<'_> {
+    fn build_to<W: Write>(
+        &self,
+        stream: crate::xml::writer::EventWriter<W>,
+    ) -> crate::xml::writer::Result<crate::xml::writer::EventWriter<W>> {
+        self.0.build_in_order(stream, true)
     }
 }
 
@@ -361,7 +388,7 @@ mod tests {
         println!("-----Test bidi: {}", str::from_utf8(&b).unwrap());
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:pPr><w:rPr /><w:bidi /></w:pPr>"#
+            r#"<w:pPr><w:bidi /><w:rPr /></w:pPr>"#
         );
     }
     #[test]
@@ -369,13 +396,13 @@ mod tests {
         let b = ParagraphProperty::new().contextual_spacing(true).build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:pPr><w:rPr /><w:contextualSpacing w:val="true" /></w:pPr>"#,
+            r#"<w:pPr><w:contextualSpacing w:val="true" /><w:rPr /></w:pPr>"#,
         );
 
         let b = ParagraphProperty::new().contextual_spacing(false).build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:pPr><w:rPr /><w:contextualSpacing w:val="false" /></w:pPr>"#,
+            r#"<w:pPr><w:contextualSpacing w:val="false" /><w:rPr /></w:pPr>"#,
         );
     }
 
@@ -385,7 +412,7 @@ mod tests {
         let b = c.align(AlignmentType::Right).build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:pPr><w:rPr /><w:jc w:val="right" /></w:pPr>"#
+            r#"<w:pPr><w:jc w:val="right" /><w:rPr /></w:pPr>"#
         );
     }
 
@@ -395,7 +422,23 @@ mod tests {
         let b = c.indent(Some(20), None, None, None).build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:pPr><w:rPr /><w:ind w:left="20" w:right="0" /></w:pPr>"#
+            r#"<w:pPr><w:ind w:left="20" w:right="0" /><w:rPr /></w:pPr>"#
+        );
+    }
+
+    #[test]
+    fn test_children_in_schema_order() {
+        let c = ParagraphProperty::new()
+            .run_property(RunProperty::new().bold())
+            .align(AlignmentType::Center)
+            .indent(Some(20), None, None, None)
+            .numbering(NumberingId::new(2), IndentLevel::new(1))
+            .keep_next(true)
+            .style("Heading1");
+        let b = c.build();
+        assert_eq!(
+            str::from_utf8(&b).unwrap(),
+            r#"<w:pPr><w:pStyle w:val="Heading1" /><w:keepNext /><w:numPr><w:ilvl w:val="1" /><w:numId w:val="2" /></w:numPr><w:ind w:left="20" w:right="0" /><w:jc w:val="center" /><w:rPr><w:b /><w:bCs /></w:rPr></w:pPr>"#
         );
     }
 
@@ -405,7 +448,7 @@ mod tests {
         let b = c.keep_next(true).build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:pPr><w:rPr /><w:keepNext /></w:pPr>"#
+            r#"<w:pPr><w:keepNext /><w:rPr /></w:pPr>"#
         );
     }
 
@@ -415,7 +458,7 @@ mod tests {
         let bytes = props.outline_lvl(1).build();
         assert_xml_eq(
             str::from_utf8(&bytes).unwrap(),
-            r#"<w:pPr><w:rPr /><w:outlineLvl w:val="1" /></w:pPr>"#
+            r#"<w:pPr><w:outlineLvl w:val="1" /><w:rPr /></w:pPr>"#
         )
     }
 
@@ -438,7 +481,7 @@ mod tests {
         let bytes = props.line_spacing(spacing).build();
         assert_xml_eq(
             str::from_utf8(&bytes).unwrap(),
-            r#"<w:pPr><w:rPr /><w:spacing w:line="100" w:lineRule="atLeast" /></w:pPr>"#
+            r#"<w:pPr><w:spacing w:line="100" w:lineRule="atLeast" /><w:rPr /></w:pPr>"#
         )
     }
 
@@ -448,7 +491,7 @@ mod tests {
         let bytes = props.build();
         assert_xml_eq(
             str::from_utf8(&bytes).unwrap(),
-            r#"<w:pPr><w:rPr /><w:shd w:val="clear" w:color="auto" w:fill="F0F0F0" /></w:pPr>"#
+            r#"<w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F0F0F0" /><w:rPr /></w:pPr>"#
         );
     }
 
@@ -461,7 +504,7 @@ mod tests {
         let bytes = props.build();
         assert_xml_eq(
             str::from_utf8(&bytes).unwrap(),
-            r#"<w:pPr><w:rPr /><w:sectPr><w:pgSz w:w="11906" w:h="16838" /><w:pgMar w:top="1985" w:right="1701" w:bottom="1701" w:left="1701" w:header="851" w:footer="992" w:gutter="0" /><w:cols w:space="425" w:num="1" /><w:type w:val="nextPage" /></w:sectPr></w:pPr>"#
+            r#"<w:pPr><w:rPr /><w:sectPr><w:type w:val="nextPage" /><w:pgSz w:w="11906" w:h="16838" /><w:pgMar w:top="1985" w:right="1701" w:bottom="1701" w:left="1701" w:header="851" w:footer="992" w:gutter="0" /><w:cols w:space="425" w:num="1" /></w:sectPr></w:pPr>"#
         )
     }
 }

@@ -409,7 +409,11 @@ impl<W: Write> XMLBuilder<W> {
     closed_with_str!(table_style, "w:tblStyle");
     closed_w_with_type_el!(table_width, "w:tblW");
     closed_w_with_type_el!(table_indent, "w:tblInd");
-    closed_w_with_type_el!(grid_column, "w:gridCol");
+    // CT_TblGridCol in wml.xsd has the attribute w:w alone.
+    pub(crate) fn grid_column(self, w: i32) -> crate::xml::writer::Result<Self> {
+        self.write(XmlEvent::start_element("w:gridCol").attr_display("w:w", w))?
+            .close()
+    }
     closed_w_with_type_el!(table_cell_width, "w:tcW");
 
     closed!(table_row_height, "w:trHeight", "w:val", "w:hRule");

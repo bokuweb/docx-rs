@@ -56,7 +56,7 @@ impl BuildXML for ParagraphPropertyChange {
         let id = self.generate();
         XMLBuilder::from(stream)
             .open_paragraph_property_change(id.as_ref(), &self.author, &self.date)?
-            .add_child(&self.property)?
+            .add_child(&GeneralParagraphProperty(&self.property))?
             .close()?
             .into_inner()
     }
@@ -77,7 +77,7 @@ mod tests {
             .build();
         assert_xml_eq(
             str::from_utf8(&b).unwrap(),
-            r#"<w:pPrChange w:id="123" w:author="unnamed" w:date="1970-01-01T00:00:00Z"><w:pPr><w:rPr /></w:pPr></w:pPrChange>"#
+            r#"<w:pPrChange w:id="123" w:author="unnamed" w:date="1970-01-01T00:00:00Z"><w:pPr /></w:pPrChange>"#
         );
     }
 }

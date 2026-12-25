@@ -2,6 +2,7 @@ use serde::Serialize;
 use std::io::Write;
 
 use crate::documents::*;
+use crate::escape::escape_owned;
 use crate::types::*;
 use crate::xml_builder::*;
 
@@ -47,6 +48,12 @@ pub struct Pic {
     pub dist_r: i32,
     // deg
     pub rot: u16,
+    /// The `id` of `wp:docPr`. The build of a document gives each picture its own ID.
+    #[serde(skip)]
+    pub(crate) drawing_id: u32,
+    /// The alternative text of the picture, which `wp:docPr` writes as `descr`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub alt_text: Option<String>,
 }
 
 impl Pic {
@@ -73,7 +80,7 @@ impl Pic {
         Self::new_with_dimensions(buf.into_inner(), w, h)
     }
 
-    /// Make a `Pic` element. For now only PNG is supported.
+    /// Make a `Pic` element from PNG or JPEG bytes.
     ///
     /// Use [Pic::new] method, to call `image` crate do conversion for you.
     pub fn new_with_dimensions(buffer: Vec<u8>, width_px: u32, height_px: u32) -> Pic {
@@ -98,6 +105,8 @@ impl Pic {
             dist_l: 0,
             dist_r: 0,
             rot: 0,
+            drawing_id: 1,
+            alt_text: None,
         }
     }
 
@@ -122,6 +131,8 @@ impl Pic {
             dist_l: 0,
             dist_r: 0,
             rot: 0,
+            drawing_id: 1,
+            alt_text: None,
         }
     }
 
@@ -209,6 +220,11 @@ impl Pic {
 
     pub fn relative_height(mut self, v: u32) -> Self {
         self.relative_height = v;
+        self
+    }
+
+    pub fn alt_text(mut self, text: impl Into<String>) -> Self {
+        self.alt_text = Some(escape_owned(text.into()));
         self
     }
 }

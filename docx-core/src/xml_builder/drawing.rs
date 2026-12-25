@@ -32,7 +32,20 @@ impl<W: Write> XMLBuilder<W> {
     open!(open_a_graphic_data, "a:graphicData", "uri");
     closed!(wp_extent, "wp:extent", "cx", "cy");
     closed!(wp_effect_extent, "wp:effectExtent", "b", "l", "r", "t");
-    closed!(wp_doc_pr, "wp:docPr", "id", "name");
+    pub(crate) fn wp_doc_pr(
+        self,
+        id: &str,
+        name: &str,
+        descr: Option<&str>,
+    ) -> crate::xml::writer::Result<Self> {
+        let mut element = XmlEvent::start_element("wp:docPr")
+            .attr("id", id)
+            .attr("name", name);
+        if let Some(descr) = descr {
+            element = element.attr("descr", descr);
+        }
+        self.write(element)?.close()
+    }
     open!(open_wp_c_nv_graphic_frame_pr, "wp:cNvGraphicFramePr");
     closed!(
         a_graphic_frame_locks,

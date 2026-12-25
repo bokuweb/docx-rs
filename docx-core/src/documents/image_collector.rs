@@ -8,7 +8,8 @@ use std::collections::{HashMap, HashSet};
 
 use super::document_tree::{visit_document, visit_footer, visit_header, DocumentTreeVisitor};
 use crate::{
-    Document, Footer, Footnote, FootnoteReference, Header, ImageIdAndBuf, ImageIdAndPath, Pic,
+    media_extension, Document, Footer, Footnote, FootnoteReference, Header, ImageIdAndBuf,
+    ImageIdAndPath, Pic,
 };
 
 /// Stores physical media once for the entire OPC package.
@@ -17,12 +18,16 @@ use crate::{
 /// `word/media` are package-global. Keeping those concepts separate allows a
 /// body, header, and footer to reference the same bytes without writing three
 /// copies or dropping a relationship from one of the parts.
+///
+/// Drawing IDs are package-global too: each picture of the body, the headers and the
+/// footers gets the next ID.
 #[derive(Default)]
 pub(crate) struct MediaRegistry {
     media: Vec<ImageIdAndBuf>,
     media_by_id: HashMap<String, usize>,
     by_fingerprint: HashMap<(usize, u32), Vec<usize>>,
     next_suffix_by_id: HashMap<String, usize>,
+    drawing_count: u32,
 }
 
 impl MediaRegistry {
@@ -68,6 +73,12 @@ impl MediaRegistry {
     /// Returns the package-visible ID assigned to registered media.
     fn media_id(&self, index: usize) -> &str {
         &self.media[index].0
+    }
+
+    /// Returns the next drawing ID, from 1.
+    fn next_drawing_id(&mut self) -> u32 {
+        self.drawing_count += 1;
+        self.drawing_count
     }
 
     /// Consumes the registry and returns files ready for ZIP packaging.
@@ -183,7 +194,9 @@ impl<'a> PackagePartCollector<'a> {
 
 impl DocumentTreeVisitor for PackagePartCollector<'_> {
     fn visit_picture(&mut self, picture: &mut Pic) {
+        picture.drawing_id = self.registry.next_drawing_id();
         let preferred_relationship_id = self.relationship_id(&picture.id);
+        let extension = media_extension(&picture.image);
         let media_index = self.registry.register(
             &preferred_relationship_id,
             std::mem::take(&mut picture.image),
@@ -197,7 +210,7 @@ impl DocumentTreeVisitor for PackagePartCollector<'_> {
         }
 
         let relationship_id = self.unique_relationship_id(&preferred_relationship_id);
-        let target = format!("media/{}.png", self.registry.media_id(media_index));
+        let target = format!("media/{}.{extension}", self.registry.media_id(media_index));
         let relationship_index = self.relationships.len();
         self.relationship_ids.insert(relationship_id.clone());
         self.relationships_by_media

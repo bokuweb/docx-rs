@@ -1,5 +1,5 @@
 use crate::xml_builder::XMLBuilder;
-use crate::{BuildXML, Docx, PackageMetadata, XMLDocx};
+use crate::{media_extension, BuildXML, Docx, PackageMetadata, XMLDocx};
 
 use std::io::prelude::*;
 use std::io::Seek;
@@ -106,10 +106,12 @@ where
 
     if !xml.media.is_empty() {
         zip.add_directory("word/media/", directory_options)?;
-        for m in xml.media {
-            // For now only png supported
-            zip.start_file(format!("word/media/{}.png", m.0), options)?;
-            zip.write_all(&m.1)?;
+        for (id, bytes) in xml.media {
+            zip.start_file(
+                format!("word/media/{id}.{}", media_extension(&bytes)),
+                options,
+            )?;
+            zip.write_all(&bytes)?;
         }
     }
 
@@ -329,7 +331,10 @@ where
     if !package.media.is_empty() {
         zip.add_directory("word/media/", directory_options)?;
         for (id, bytes) in package.media {
-            zip.start_file(format!("word/media/{id}.png"), options)?;
+            zip.start_file(
+                format!("word/media/{id}.{}", media_extension(&bytes)),
+                options,
+            )?;
             zip.write_all(&bytes)?;
         }
     }

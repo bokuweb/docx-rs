@@ -129,7 +129,11 @@ impl BuildXML for Drawing {
                     b = b.wrap_square("bothSides")?;
                 }
                 b = b
-                    .wp_doc_pr("1", "Figure")?
+                    .wp_doc_pr(
+                        &format!("{}", p.drawing_id),
+                        "Figure",
+                        p.alt_text.as_deref(),
+                    )?
                     .open_wp_c_nv_graphic_frame_pr()?
                     .a_graphic_frame_locks(
                         "http://schemas.openxmlformats.org/drawingml/2006/main",
@@ -169,6 +173,15 @@ mod tests {
             str::from_utf8(&d).unwrap(),
             r#"<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="3048000" cy="2286000" /><wp:effectExtent b="0" l="0" r="0" t="0" /><wp:docPr id="1" name="Figure" /><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1" /></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="" /><pic:cNvPicPr><a:picLocks noChangeAspect="1" noChangeArrowheads="1" /></pic:cNvPicPr></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImage123" /><a:srcRect /><a:stretch><a:fillRect /></a:stretch></pic:blipFill><pic:spPr bwMode="auto"><a:xfrm rot="0"><a:off x="0" y="0" /><a:ext cx="3048000" cy="2286000" /></a:xfrm><a:prstGeom prst="rect"><a:avLst /></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"#
         );
+    }
+
+    #[test]
+    fn test_drawing_build_with_pic_alt_text() {
+        let pic = Pic::new_with_dimensions(Vec::new(), 320, 240).alt_text(r#"A "cat" & <dog>"#);
+        let d = Drawing::new().pic(pic).build();
+        assert!(str::from_utf8(&d).unwrap().contains(
+            r#"<wp:docPr id="1" name="Figure" descr="A &quot;cat&quot; &amp; &lt;dog&gt;" />"#
+        ));
     }
 
     #[test]

@@ -18,17 +18,11 @@ impl ElementReader for TableCellProperty {
 
                     match e {
                         XMLElement::TableCellWidth => {
-                            let mut w = 0;
-                            let mut width_type = WidthType::Auto;
-                            for a in attributes {
-                                let local_name = &a.name.local_name;
-                                if local_name == "type" {
-                                    width_type = WidthType::from_str(&a.value)?;
-                                } else if local_name == "w" {
-                                    w = usize::from_str(&a.value)?;
+                            if let Ok((w, width_type)) = read_width(&attributes) {
+                                if let Ok(w) = usize::try_from(w) {
+                                    property = property.width(w, width_type);
                                 }
                             }
-                            property = property.width(w, width_type);
                         }
                         XMLElement::TableGridSpan => {
                             if let Some(a) = attributes.first() {

@@ -107,6 +107,12 @@ impl<R: Read> EventReader<R> {
         if let Some(error) = self.read_error.take() {
             return Err(quick_xml::Error::Io(error.into()));
         }
+        if self.finished {
+            // `EndDocument` was already returned. A reader that keeps asking for
+            // events is inside an element the document never closed, so stop it
+            // with an error instead of returning `EndDocument` forever.
+            return Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof).into());
+        }
         loop {
             match self.reader.read_event()? {
                 Event::Start(element) => {
@@ -190,6 +196,7 @@ impl<R: Read> EventReader<R> {
                     break;
                 }
                 Event::Eof => {
+                    self.finished = true;
                     self.pending.push_back(XmlEvent::EndDocument);
                     break;
                 }
@@ -228,7 +235,8 @@ impl<R: Read> Iterator for EventReader<R> {
     type Item = Result<XmlEvent, quick_xml::Error>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if self.finished {
+        // Text lookahead can leave EndDocument queued after the last characters.
+        if self.finished && self.pending.is_empty() {
             return None;
         }
         match self.read_next() {
@@ -351,5 +359,48 @@ mod tests {
             XmlEvent::EndElement { name } if name.local_name == "t"
         ));
         assert_eq!(reader.next_event().unwrap(), XmlEvent::EndDocument);
+    }
+
+    #[test]
+    fn returns_an_error_after_the_end_of_the_document() {
+        for (xml, has_text) in [("<w:p>", false), ("<w:p>text", true)] {
+            let mut reader = EventReader::new(xml.as_bytes());
+            assert!(matches!(
+                reader.next_event().unwrap(),
+                XmlEvent::StartElement { .. }
+            ));
+            if has_text {
+                assert_eq!(
+                    reader.next_event().unwrap(),
+                    XmlEvent::Characters("text".into())
+                );
+            }
+            assert_eq!(reader.next_event().unwrap(), XmlEvent::EndDocument);
+            for _ in 0..2 {
+                assert!(matches!(
+                    reader.next_event(),
+                    Err(quick_xml::Error::Io(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn iterator_yields_end_document_once_after_trailing_whitespace() {
+        let mut reader = EventReader::new("<w:p/>\n".as_bytes());
+        assert!(matches!(
+            reader.next(),
+            Some(Ok(XmlEvent::StartElement { .. }))
+        ));
+        assert!(matches!(
+            reader.next(),
+            Some(Ok(XmlEvent::EndElement { .. }))
+        ));
+        assert_eq!(
+            reader.next().unwrap().unwrap(),
+            XmlEvent::Whitespace("\n".into())
+        );
+        assert_eq!(reader.next().unwrap().unwrap(), XmlEvent::EndDocument);
+        assert!(reader.next().is_none());
     }
 }

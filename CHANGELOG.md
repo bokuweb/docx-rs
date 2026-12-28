@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## @0.4.23 (Unreleased)
 
+- `read_docx` returns an error instead of hanging forever when a part such as
+  `word/document.xml` ends before an open element is closed (#955).
+
 ### docx-wasm 0.4.23-rc2 (24. Dec, 2026)
 
 - Read and write East Asian typography settings. Use `kinsoku`, `wordWrap`,

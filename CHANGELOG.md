@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## @0.4.23 (Unreleased)
 
+- Read underline, highlight, vertical alignment and font size by `w:val` in run
+  properties. Skip missing values and keep the underline style when its color
+  comes first (#972).
+
 ### docx-wasm 0.4.23-rc2 (24. Dec, 2026)
 
 - Read and write East Asian typography settings. Use `kinsoku`, `wordWrap`,

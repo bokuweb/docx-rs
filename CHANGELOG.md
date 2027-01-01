@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## @0.4.23 (Unreleased)
 
+- Return ZIP read errors for damaged package parts, including checksum failures
+  detected at the end of a read (#974).
+
 ### docx-wasm 0.4.23-rc2 (24. Dec, 2026)
 
 - Read and write East Asian typography settings. Use `kinsoku`, `wordWrap`,

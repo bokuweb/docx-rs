@@ -17,7 +17,8 @@ pub fn read_zip(
     let mut xml = archive.by_name(path)?;
     let capacity = usize::try_from(xml.size()).unwrap_or(0);
     let mut data = Vec::with_capacity(capacity);
-    xml.read_to_end(&mut data).unwrap();
+    xml.read_to_end(&mut data)
+        .map_err(zip::result::ZipError::Io)?;
     // Remove BOM
     if data.starts_with(&[0xef, 0xbb, 0xbf]) {
         data.copy_within(3.., 0);
@@ -58,4 +59,50 @@ pub(crate) fn validate_ascii_part_names(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{ErrorKind, Write};
+    use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
+
+    fn stored_part(bytes: &[u8]) -> Vec<u8> {
+        let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        writer.start_file("word/document.xml", options).unwrap();
+        writer.write_all(bytes).unwrap();
+        writer.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn zip_part_reports_a_read_error_after_the_member_opens() {
+        let part = b"<document>text</document>";
+        let mut bytes = stored_part(part);
+        let mut intact = ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
+        assert_eq!(read_zip(&mut intact, "word/document.xml").unwrap(), part);
+        drop(intact);
+
+        let offset = bytes.windows(part.len()).position(|s| s == part).unwrap();
+        bytes[offset + b"<document>".len()] = b'n';
+        let mut damaged = ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
+        assert!(matches!(
+            read_zip(&mut damaged, "word/document.xml"),
+            Err(ReaderError::ZipError(zip::result::ZipError::Io(ref e)))
+                if e.kind() == ErrorKind::InvalidData
+        ));
+    }
+
+    #[test]
+    fn zip_part_keeps_paths_bom_and_empty_content() {
+        for content in [b"".as_slice(), b"<document/>", b"\xef\xbb\xbf<document/>"] {
+            let bytes = stored_part(content);
+            let mut archive = ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
+            let expected = content.strip_prefix(b"\xef\xbb\xbf").unwrap_or(content);
+            assert_eq!(
+                read_zip(&mut archive, r"\word\document.xml").unwrap(),
+                expected
+            );
+        }
+    }
 }
